@@ -1,6 +1,7 @@
 import type { Translations } from "@/i18n/translations";
 
 export type TaskPriority = "low" | "medium" | "high";
+export type SortMode = "manual" | "time" | "priority";
 
 export type BuiltInCategory =
   | "academia"
@@ -39,6 +40,12 @@ export type CategoryIconKey =
   | "coffee"
   | "tag";
 
+export interface Subtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 export interface CustomCategory {
   id: string;
   user_id: string;
@@ -46,6 +53,15 @@ export interface CustomCategory {
   name: string;
   color: CategoryColorKey;
   icon: CategoryIconKey;
+  created_at: string;
+}
+
+export interface TaskCompletion {
+  id: string;
+  user_id: string;
+  task_id: string;
+  category: string;
+  completed_date: string;
   created_at: string;
 }
 
@@ -70,6 +86,7 @@ export interface KanbanTask {
   scheduled_time: string | null;
   due_date: string | null;
   is_daily: boolean;
+  subtasks?: Subtask[];
   position: number;
   completed_at: string | null;
   completed_date: string | null;
@@ -231,19 +248,22 @@ export function resolveCategory(
 
 export const PRIORITY_META: Record<
   TaskPriority,
-  { className: string; dotClass: string }
+  { className: string; dotClass: string; weight: number }
 > = {
   low: {
     className: "text-emerald-600 dark:text-emerald-400",
     dotClass: "bg-emerald-500",
+    weight: 1,
   },
   medium: {
     className: "text-amber-600 dark:text-amber-400",
     dotClass: "bg-amber-500",
+    weight: 2,
   },
   high: {
     className: "text-rose-600 dark:text-rose-400",
     dotClass: "bg-rose-500",
+    weight: 3,
   },
 };
 
@@ -268,6 +288,35 @@ export function getLocalDateString(date: Date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+export function shiftDateString(daysOffset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  return getLocalDateString(d);
+}
+
+export function calculateTaskStreak(
+  taskId: string,
+  completions: TaskCompletion[]
+): number {
+  const dates = new Set(
+    completions.filter((c) => c.task_id === taskId).map((c) => c.completed_date)
+  );
+  if (dates.size === 0) return 0;
+
+  const today = shiftDateString(0);
+  const yesterday = shiftDateString(-1);
+
+  let offset = dates.has(today) ? 0 : dates.has(yesterday) ? -1 : null;
+  if (offset === null) return 0;
+
+  let streak = 0;
+  while (dates.has(shiftDateString(offset))) {
+    streak += 1;
+    offset -= 1;
+  }
+  return streak;
 }
 
 export function getMsUntilNextMidnight(now: Date = new Date()): number {

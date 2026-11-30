@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X, Trash2, RotateCw, Clock, Calendar, Plus } from "lucide-react";
+import { AnimatePresence, m } from "framer-motion";
+import {
+  X,
+  Trash2,
+  RotateCw,
+  Clock,
+  Calendar,
+  Plus,
+  CheckCircle2,
+  Circle,
+  ListChecks,
+} from "lucide-react";
 import {
   CATEGORY_COLOR_PRESETS,
   CUSTOM_COLOR_OPTIONS,
@@ -14,6 +24,7 @@ import {
   type KanbanColumn,
   type KanbanTask,
   type ResolvedCategory,
+  type Subtask,
   type TaskCategory,
   type TaskPriority,
 } from "@/types/kanban";
@@ -55,6 +66,8 @@ export function TaskModal({
   const [scheduledTime, setScheduledTime] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [isDaily, setIsDaily] = useState(true);
+  const [subtasks, setSubtasks] = useState<Subtask[]>([]);
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Custom Category Creator State
@@ -68,6 +81,7 @@ export function TaskModal({
     if (!open) return;
     setShowNewCategory(false);
     setNewCatName("");
+    setNewSubtaskTitle("");
     if (editingTask) {
       setTitle(editingTask.title);
       setDescription(editingTask.description ?? "");
@@ -77,6 +91,7 @@ export function TaskModal({
       setScheduledTime(editingTask.scheduled_time ?? "");
       setDueDate(editingTask.due_date ?? "");
       setIsDaily(editingTask.is_daily);
+      setSubtasks(editingTask.subtasks ?? []);
     } else {
       setTitle("");
       setDescription("");
@@ -86,6 +101,7 @@ export function TaskModal({
       setScheduledTime("");
       setDueDate("");
       setIsDaily(true);
+      setSubtasks([]);
     }
   }, [open, editingTask, defaultColumnId, columns]);
 
@@ -97,6 +113,16 @@ export function TaskModal({
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
   }, [open, onClose]);
+
+  const handleAddSubtask = () => {
+    const trimmed = newSubtaskTitle.trim();
+    if (!trimmed) return;
+    setSubtasks((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), title: trimmed, done: false },
+    ]);
+    setNewSubtaskTitle("");
+  };
 
   const handleCreateCustomCategory = async () => {
     if (!newCatName.trim() || creatingCat) return;
@@ -132,6 +158,7 @@ export function TaskModal({
           scheduled_time: scheduledTime || null,
           due_date: dueDate || null,
           is_daily: isDaily,
+          subtasks,
         },
         editingTask?.id
       );
@@ -144,7 +171,7 @@ export function TaskModal({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -152,7 +179,7 @@ export function TaskModal({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
           onClick={onClose}
         >
-          <motion.div
+          <m.div
             initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -255,7 +282,7 @@ export function TaskModal({
                 {/* Inline New Category Panel */}
                 <AnimatePresence initial={false}>
                   {showNewCategory && (
-                    <motion.div
+                    <m.div
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: "auto" }}
                       exit={{ opacity: 0, height: 0 }}
@@ -281,7 +308,6 @@ export function TaskModal({
                           className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
                         />
 
-                        {/* Color Picker */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             {t.modal.categoryColorLabel}
@@ -304,7 +330,6 @@ export function TaskModal({
                           </div>
                         </div>
 
-                        {/* Icon Picker */}
                         <div className="space-y-1.5">
                           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             {t.modal.categoryIconLabel}
@@ -348,9 +373,90 @@ export function TaskModal({
                           </button>
                         </div>
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
                 </AnimatePresence>
+              </div>
+
+              {/* Subtasks / Checklist */}
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                  <ListChecks className="h-3.5 w-3.5 text-indigo-500" />
+                  {t.modal.subtasksLabel}
+                </label>
+
+                <div className="space-y-2">
+                  {subtasks.map((st) => (
+                    <div
+                      key={st.id}
+                      className="flex items-center gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 px-3 py-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSubtasks((prev) =>
+                            prev.map((item) =>
+                              item.id === st.id
+                                ? { ...item, done: !item.done }
+                                : item
+                            )
+                          )
+                        }
+                        className="shrink-0 text-zinc-400 hover:text-emerald-500 cursor-pointer"
+                      >
+                        {st.done ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <Circle className="h-4 w-4" />
+                        )}
+                      </button>
+                      <span
+                        className={`flex-1 text-xs ${
+                          st.done
+                            ? "line-through text-zinc-400"
+                            : "text-zinc-800 dark:text-zinc-200"
+                        }`}
+                      >
+                        {st.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSubtasks((prev) =>
+                            prev.filter((item) => item.id !== st.id)
+                          )
+                        }
+                        className="rounded-md p-1 text-zinc-400 hover:text-rose-500 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newSubtaskTitle}
+                      onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddSubtask();
+                        }
+                      }}
+                      placeholder={t.modal.subtaskPlaceholder}
+                      className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-800/60 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddSubtask}
+                      disabled={!newSubtaskTitle.trim()}
+                      className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      {t.modal.addSubtaskBtn}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Description */}
@@ -363,7 +469,7 @@ export function TaskModal({
                 </label>
                 <textarea
                   id="task-desc"
-                  rows={3}
+                  rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={t.modal.detailsPlaceholder}
@@ -481,7 +587,7 @@ export function TaskModal({
                       isDaily ? "bg-indigo-600" : "bg-zinc-300 dark:bg-zinc-700"
                     }`}
                   >
-                    <motion.span
+                    <m.span
                       layout
                       transition={{
                         type: "spring",
@@ -522,7 +628,7 @@ export function TaskModal({
                   >
                     {t.modal.cancelBtn}
                   </button>
-                  <motion.button
+                  <m.button
                     type="submit"
                     whileTap={{ scale: 0.97 }}
                     disabled={saving || !title.trim()}
@@ -533,12 +639,12 @@ export function TaskModal({
                       : editingTask
                       ? t.modal.saveChangesBtn
                       : t.modal.createTaskBtn}
-                  </motion.button>
+                  </m.button>
                 </div>
               </div>
             </form>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

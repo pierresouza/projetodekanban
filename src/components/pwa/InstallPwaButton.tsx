@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Download } from "lucide-react";
 import { useI18n } from "@/i18n/I18nContext";
 
@@ -62,7 +62,7 @@ export function InstallPwaButton() {
   };
 
   return (
-    <motion.button
+    <m.button
       type="button"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -73,6 +73,6 @@ export function InstallPwaButton() {
     >
       <Download className="h-3.5 w-3.5" />
       <span className="hidden md:inline">{LABELS[locale]}</span>
-    </motion.button>
+    </m.button>
   );
 }

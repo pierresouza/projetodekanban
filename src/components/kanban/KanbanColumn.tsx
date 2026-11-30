@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Plus, MoreHorizontal, Pencil, Trash2, Check } from "lucide-react";
 import {
   resolveCategory,
@@ -21,22 +21,26 @@ interface KanbanColumnProps {
   column: ColumnType;
   tasks: KanbanTask[];
   categories: ResolvedCategory[];
+  streakByTaskId: Map<string, number>;
   canDelete: boolean;
   onAddTask: (columnId: string) => void;
   onEditTask: (task: KanbanTask) => void;
   onToggleComplete: (task: KanbanTask) => void;
+  onFocusTask: (task: KanbanTask) => void;
   onRenameColumn: (columnId: string, title: string) => Promise<void>;
   onDeleteColumn: (columnId: string) => Promise<void>;
 }
 
-export function KanbanColumn({
+export const KanbanColumn = memo(function KanbanColumn({
   column,
   tasks,
   categories,
+  streakByTaskId,
   canDelete,
   onAddTask,
   onEditTask,
   onToggleComplete,
+  onFocusTask,
   onRenameColumn,
   onDeleteColumn,
 }: KanbanColumnProps) {
@@ -63,7 +67,7 @@ export function KanbanColumn({
   };
 
   return (
-    <motion.section
+    <m.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: "easeOut" }}
@@ -136,7 +140,7 @@ export function KanbanColumn({
                   className="fixed inset-0 z-10"
                   onClick={() => setMenuOpen(false)}
                 />
-                <motion.div
+                <m.div
                   initial={{ opacity: 0, y: -6, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.95 }}
@@ -168,7 +172,7 @@ export function KanbanColumn({
                       {t.board.deleteColumn}
                     </button>
                   )}
-                </motion.div>
+                </m.div>
               </>
             )}
           </AnimatePresence>
@@ -191,9 +195,11 @@ export function KanbanColumn({
               key={task.id}
               task={task}
               category={resolveCategory(task.category, categories)}
+              streak={streakByTaskId.get(task.id) ?? 0}
               isDone={column.is_done}
               onEdit={onEditTask}
               onToggleComplete={onToggleComplete}
+              onFocus={onFocusTask}
             />
           ))}
         </SortableContext>
@@ -218,6 +224,6 @@ export function KanbanColumn({
           {t.board.addTaskInColumn}
         </button>
       </div>
-    </motion.section>
+    </m.section>
   );
-}
+});

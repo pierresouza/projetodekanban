@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { I18nProvider } from "@/i18n/I18nContext";
+import { MotionProvider } from "@/components/layout/MotionProvider";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import "./globals.css";
 
@@ -71,8 +72,10 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 selection:bg-indigo-500/20 selection:text-indigo-600 dark:selection:text-indigo-300">
         <I18nProvider>
-          <PwaRegistrar />
-          {children}
+          <MotionProvider>
+            <PwaRegistrar />
+            {children}
+          </MotionProvider>
         </I18nProvider>
       </body>
     </html>

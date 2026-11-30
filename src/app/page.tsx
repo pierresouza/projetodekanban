@@ -2,10 +2,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
-import type {
-  CustomCategory,
-  KanbanColumn,
-  KanbanTask,
+import {
+  shiftDateString,
+  type CustomCategory,
+  type KanbanColumn,
+  type KanbanTask,
+  type TaskCompletion,
 } from "@/types/kanban";
 
 export const dynamic = "force-dynamic";
@@ -22,40 +24,49 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  const [columnsRes, tasksRes, categoriesRes] = await Promise.all([
-    supabase
-      .from("columns")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("position", { ascending: true }),
-    supabase
-      .from("tasks")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("position", { ascending: true }),
-    supabase
-      .from("categories")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: true }),
-  ]);
+  const thirtyDaysAgo = shiftDateString(-30);
 
-  const schemaMissing = Boolean(
-    columnsRes.error?.code === "42P01" ||
-      tasksRes.error?.code === "42P01" ||
-      columnsRes.error?.message?.toLowerCase().includes("does not exist") ||
-      columnsRes.error?.message?.toLowerCase().includes("schema cache")
-  );
+  const [columnsRes, tasksRes, categoriesRes, completionsRes] =
+    await Promise.all([
+      supabase
+        .from("columns")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("position", { ascending: true }),
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("position", { ascending: true }),
+      supabase
+        .from("categories")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("task_completions")
+        .select("*")
+        .eq("user_id", user.id)
+        .gte("completed_date", thirtyDaysAgo)
+        .order("completed_date", { ascending: false }),
+    ]);
 
-  const categoriesTableMissing = Boolean(
-    categoriesRes.error?.code === "42P01" ||
-      categoriesRes.error?.message?.toLowerCase().includes("does not exist") ||
-      categoriesRes.error?.message?.toLowerCase().includes("schema cache")
-  );
+  const isMissingTable = (err: { code?: string; message?: string } | null) =>
+    Boolean(
+      err?.code === "42P01" ||
+        err?.message?.toLowerCase().includes("does not exist") ||
+        err?.message?.toLowerCase().includes("schema cache")
+    );
+
+  const schemaMissing =
+    isMissingTable(columnsRes.error) || isMissingTable(tasksRes.error);
+  const categoriesTableMissing = isMissingTable(categoriesRes.error);
+  const completionsTableMissing = isMissingTable(completionsRes.error);
 
   const initialColumns = (columnsRes.data ?? []) as KanbanColumn[];
   const initialTasks = (tasksRes.data ?? []) as KanbanTask[];
   const initialCategories = (categoriesRes.data ?? []) as CustomCategory[];
+  const initialCompletions = (completionsRes.data ?? []) as TaskCompletion[];
 
   const displayName =
     (user.user_metadata?.full_name as string | undefined) ||
@@ -79,8 +90,10 @@ export default async function HomePage() {
       initialColumns={initialColumns}
       initialTasks={initialTasks}
       initialCategories={initialCategories}
+      initialCompletions={initialCompletions}
       schemaMissing={schemaMissing}
       categoriesTableMissing={categoriesTableMissing}
+      completionsTableMissing={completionsTableMissing}
     />
   );
 }

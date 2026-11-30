@@ -107,6 +107,36 @@ export interface Translations {
     priorityPrefix: string;
     midnightAutoNotice: (count: number, colTitle: string) => string;
     midnightManualNotice: (count: number, colTitle: string) => string;
+    sortLabel: string;
+    sortManual: string;
+    sortTime: string;
+    sortPriority: string;
+    statsBtn: string;
+    focusBtn: string;
+    undoDeleted: string;
+    undoAction: string;
+    streakTooltip: (days: number) => string;
+  };
+  stats: {
+    title: string;
+    subtitle: string;
+    last7Days: string;
+    totalWeek: string;
+    bestStreak: string;
+    daysUnit: string;
+    byCategory: string;
+    noData: string;
+    close: string;
+  };
+  pomodoro: {
+    focusMode: string;
+    breakMode: string;
+    start: string;
+    pause: string;
+    reset: string;
+    close: string;
+    finishedFocus: string;
+    finishedBreak: string;
   };
   modal: {
     editTitle: string;
@@ -121,6 +151,9 @@ export interface Translations {
     categoryIconLabel: string;
     createCategoryConfirm: string;
     deleteCustomCategoryTooltip: string;
+    subtasksLabel: string;
+    subtaskPlaceholder: string;
+    addSubtaskBtn: string;
     detailsLabel: string;
     detailsPlaceholder: string;
     columnLabel: string;
@@ -276,6 +309,36 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         `Novo dia! ${count} tarefa(s) diária(s) voltaram automaticamente para "${colTitle}".`,
       midnightManualNotice: (count, colTitle) =>
         `${count} tarefa(s) diária(s) retornaram para "${colTitle}".`,
+      sortLabel: "Ordenar",
+      sortManual: "Manual",
+      sortTime: "Horário",
+      sortPriority: "Prioridade",
+      statsBtn: "Estatísticas",
+      focusBtn: "Focar (Pomodoro)",
+      undoDeleted: "Tarefa excluída",
+      undoAction: "Desfazer",
+      streakTooltip: (days) => `Sequência ativa: ${days} dia(s) seguido(s)`,
+    },
+    stats: {
+      title: "Estatísticas da Semana",
+      subtitle: "Acompanhe sua constância nos últimos 7 dias",
+      last7Days: "Conclusões nos últimos 7 dias",
+      totalWeek: "Concluídas (7d)",
+      bestStreak: "Melhor sequência",
+      daysUnit: "dias",
+      byCategory: "Constância por categoria",
+      noData: "Conclua tarefas para começar a ver suas estatísticas.",
+      close: "Fechar",
+    },
+    pomodoro: {
+      focusMode: "Foco (25m)",
+      breakMode: "Pausa (5m)",
+      start: "Iniciar",
+      pause: "Pausar",
+      reset: "Reiniciar",
+      close: "Fechar timer",
+      finishedFocus: "Ciclo de foco concluído! Hora de uma pausa de 5 min.",
+      finishedBreak: "Pausa finalizada! Pronto para outro ciclo de foco.",
     },
     modal: {
       editTitle: "Editar Tarefa",
@@ -291,6 +354,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       categoryIconLabel: "Ícone",
       createCategoryConfirm: "Criar",
       deleteCustomCategoryTooltip: "Excluir categoria personalizada",
+      subtasksLabel: "Subtarefas / Checklist (opcional)",
+      subtaskPlaceholder: "Ex: Supino reto, 15 min cardio...",
+      addSubtaskBtn: "Adicionar",
       detailsLabel: "Detalhes / Anotações (opcional)",
       detailsPlaceholder:
         "Anotações rápidas, séries do treino, checklist de estudos...",
@@ -444,6 +510,36 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         `New day! ${count} daily task(s) automatically returned to "${colTitle}".`,
       midnightManualNotice: (count, colTitle) =>
         `${count} daily task(s) returned to "${colTitle}".`,
+      sortLabel: "Sort",
+      sortManual: "Manual",
+      sortTime: "Time",
+      sortPriority: "Priority",
+      statsBtn: "Stats",
+      focusBtn: "Focus (Pomodoro)",
+      undoDeleted: "Task deleted",
+      undoAction: "Undo",
+      streakTooltip: (days) => `Active streak: ${days} day(s) in a row`,
+    },
+    stats: {
+      title: "Weekly Statistics",
+      subtitle: "Track your consistency over the last 7 days",
+      last7Days: "Completions in the last 7 days",
+      totalWeek: "Completed (7d)",
+      bestStreak: "Best streak",
+      daysUnit: "days",
+      byCategory: "Consistency by category",
+      noData: "Complete tasks to start seeing your statistics.",
+      close: "Close",
+    },
+    pomodoro: {
+      focusMode: "Focus (25m)",
+      breakMode: "Break (5m)",
+      start: "Start",
+      pause: "Pause",
+      reset: "Reset",
+      close: "Close timer",
+      finishedFocus: "Focus session complete! Time for a 5-min break.",
+      finishedBreak: "Break finished! Ready for another focus block.",
     },
     modal: {
       editTitle: "Edit Task",
@@ -459,6 +555,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       categoryIconLabel: "Icon",
       createCategoryConfirm: "Create",
       deleteCustomCategoryTooltip: "Delete custom category",
+      subtasksLabel: "Subtasks / Checklist (optional)",
+      subtaskPlaceholder: "e.g. Bench press, 15 min cardio...",
+      addSubtaskBtn: "Add",
       detailsLabel: "Details / Notes (optional)",
       detailsPlaceholder: "Quick notes, workout sets, study checklist...",
       columnLabel: "Column",
@@ -614,6 +713,36 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         `¡Nuevo día! ${count} tarea(s) diaria(s) volvieron automáticamente a "${colTitle}".`,
       midnightManualNotice: (count, colTitle) =>
         `${count} tarea(s) diaria(s) volvieron a "${colTitle}".`,
+      sortLabel: "Ordenar",
+      sortManual: "Manual",
+      sortTime: "Horario",
+      sortPriority: "Prioridad",
+      statsBtn: "Estadísticas",
+      focusBtn: "Enfocar (Pomodoro)",
+      undoDeleted: "Tarea eliminada",
+      undoAction: "Deshacer",
+      streakTooltip: (days) => `Racha activa: ${days} día(s) seguido(s)`,
+    },
+    stats: {
+      title: "Estadísticas Semanales",
+      subtitle: "Sigue tu constancia en los últimos 7 días",
+      last7Days: "Completadas en los últimos 7 días",
+      totalWeek: "Completadas (7d)",
+      bestStreak: "Mejor racha",
+      daysUnit: "días",
+      byCategory: "Constancia por categoría",
+      noData: "Completa tareas para empezar a ver tus estadísticas.",
+      close: "Cerrar",
+    },
+    pomodoro: {
+      focusMode: "Enfoque (25m)",
+      breakMode: "Pausa (5m)",
+      start: "Iniciar",
+      pause: "Pausar",
+      reset: "Reiniciar",
+      close: "Cerrar temporizador",
+      finishedFocus: "¡Sesión de enfoque terminada! Hora de una pausa de 5 min.",
+      finishedBreak: "¡Pausa terminada! Listo para otro bloque de enfoque.",
     },
     modal: {
       editTitle: "Editar Tarea",
@@ -629,6 +758,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       categoryIconLabel: "Ícono",
       createCategoryConfirm: "Crear",
       deleteCustomCategoryTooltip: "Eliminar categoría personalizada",
+      subtasksLabel: "Subtareas / Checklist (opcional)",
+      subtaskPlaceholder: "Ej: Press banca, 15 min cardio...",
+      addSubtaskBtn: "Agregar",
       detailsLabel: "Detalles / Notas (opcional)",
       detailsPlaceholder:
         "Notas rápidas, series de entrenamiento, checklist de estudio...",

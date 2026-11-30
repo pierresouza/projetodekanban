@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   DndContext,
   DragOverlay,
@@ -30,24 +31,44 @@ import {
   AlertTriangle,
   CheckCircle2,
   Database,
+  BarChart3,
+  ArrowUpDown,
+  Undo2,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import {
+  PRIORITY_META,
   resolveCategory,
   type CustomCategory,
   type KanbanColumn as ColumnType,
   type KanbanTask,
+  type SortMode,
   type TaskCategory,
+  type TaskCompletion,
 } from "@/types/kanban";
 import { useKanban, type TaskInput } from "@/hooks/useKanban";
 import { useI18n } from "@/i18n/I18nContext";
 import { KanbanColumn } from "./KanbanColumn";
 import { TaskCard } from "./TaskCard";
-import { TaskModal } from "./TaskModal";
 import { CategoryIcon } from "./CategoryIcon";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
+
+const TaskModal = dynamic(
+  () => import("./TaskModal").then((mod) => mod.TaskModal),
+  { ssr: false }
+);
+
+const StatsModal = dynamic(
+  () => import("./StatsModal").then((mod) => mod.StatsModal),
+  { ssr: false }
+);
+
+const PomodoroWidget = dynamic(
+  () => import("./PomodoroWidget").then((mod) => mod.PomodoroWidget),
+  { ssr: false }
+);
 
 interface KanbanBoardProps {
   user: {
@@ -59,8 +80,10 @@ interface KanbanBoardProps {
   initialColumns: ColumnType[];
   initialTasks: KanbanTask[];
   initialCategories: CustomCategory[];
+  initialCompletions: TaskCompletion[];
   schemaMissing?: boolean;
   categoriesTableMissing?: boolean;
+  completionsTableMissing?: boolean;
 }
 
 const COLUMN_COLORS = [
@@ -77,18 +100,23 @@ export function KanbanBoard({
   initialColumns,
   initialTasks,
   initialCategories,
+  initialCompletions,
   schemaMissing = false,
   categoriesTableMissing = false,
+  completionsTableMissing = false,
 }: KanbanBoardProps) {
   const { t } = useI18n();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const {
     columns,
     tasks,
     setTasks,
     allCategories,
+    completions,
+    streakByTaskId,
     createCategory,
     deleteCategory,
     syncStatus,
@@ -96,6 +124,8 @@ export function KanbanBoard({
     setErrorMessage,
     midnightNotice,
     setMidnightNotice,
+    pendingDeleteTask,
+    undoDeleteTask,
     createTask,
     updateTask,
     deleteTask,
@@ -112,19 +142,24 @@ export function KanbanBoard({
     initialColumns,
     initialTasks,
     initialCategories,
+    initialCompletions,
     schemaMissing,
     categoriesTableMissing,
+    completionsTableMissing,
   });
 
-  // Filters
+  // Filters & Sorting
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<
     TaskCategory | "all"
   >("all");
   const [onlyDaily, setOnlyDaily] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>("manual");
 
-  // Modal state
+  // Modals & Widgets
   const [modalOpen, setModalOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [focusTask, setFocusTask] = useState<KanbanTask | null>(null);
   const [editingTask, setEditingTask] = useState<KanbanTask | null>(null);
   const [defaultColumnId, setDefaultColumnId] = useState<string>("");
 
@@ -148,28 +183,99 @@ export function KanbanBoard({
     })
   );
 
-  // Filtered tasks
-  const filteredTasks = useMemo(() => {
+  const handleOpenNewTask = useCallback(
+    (colId?: string) => {
+      setEditingTask(null);
+      setDefaultColumnId(colId || columns[0]?.id || "");
+      setModalOpen(true);
+    },
+    [columns]
+  );
+
+  const handleEditTask = useCallback((task: KanbanTask) => {
+    setEditingTask(task);
+    setDefaultColumnId(task.column_id);
+    setModalOpen(true);
+  }, []);
+
+  // Keyboard shortcuts: N = new task, / = search, D = toggle daily filter
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (isTyping || modalOpen || statsOpen) return;
+
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        if (columns.length > 0) handleOpenNewTask();
+      } else if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        setOnlyDaily((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [columns.length, handleOpenNewTask, modalOpen, statsOpen]);
+
+  // Pre-grouped & sorted tasks per column (O(N) once per change)
+  const tasksByColumn = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return tasks.filter((task) => {
+    const map = new Map<string, KanbanTask[]>();
+
+    for (const col of columns) {
+      map.set(col.id, []);
+    }
+
+    for (const task of tasks) {
       if (selectedCategory !== "all" && task.category !== selectedCategory) {
-        return false;
+        continue;
       }
       if (onlyDaily && !task.is_daily) {
-        return false;
+        continue;
       }
       if (query) {
         const matchTitle = task.title.toLowerCase().includes(query);
         const matchDesc = (task.description ?? "")
           .toLowerCase()
           .includes(query);
-        if (!matchTitle && !matchDesc) return false;
+        if (!matchTitle && !matchDesc) continue;
       }
-      return true;
-    });
-  }, [tasks, search, selectedCategory, onlyDaily]);
+      const list = map.get(task.column_id);
+      if (list) list.push(task);
+    }
 
-  // Daily progress stats
+    for (const [, list] of map) {
+      list.sort((a, b) => {
+        if (sortMode === "time") {
+          const ta = a.scheduled_time ?? "99:99";
+          const tb = b.scheduled_time ?? "99:99";
+          if (ta !== tb) return ta.localeCompare(tb);
+          return a.position - b.position;
+        }
+        if (sortMode === "priority") {
+          const wa = PRIORITY_META[a.priority]?.weight ?? 2;
+          const wb = PRIORITY_META[b.priority]?.weight ?? 2;
+          if (wa !== wb) return wb - wa;
+          return a.position - b.position;
+        }
+        return a.position - b.position;
+      });
+    }
+
+    return map;
+  }, [columns, tasks, search, selectedCategory, onlyDaily, sortMode]);
+
+  // Daily progress & best streak stats
   const totalTasks = tasks.length;
   const completedTasks = useMemo(
     () =>
@@ -189,25 +295,24 @@ export function KanbanBoard({
     [tasks, doneColumnId]
   );
 
-  const handleOpenNewTask = (colId?: string) => {
-    setEditingTask(null);
-    setDefaultColumnId(colId || columns[0]?.id || "");
-    setModalOpen(true);
-  };
-
-  const handleEditTask = (task: KanbanTask) => {
-    setEditingTask(task);
-    setDefaultColumnId(task.column_id);
-    setModalOpen(true);
-  };
-
-  const handleSaveTask = async (input: TaskInput, editingTaskId?: string) => {
-    if (editingTaskId) {
-      await updateTask(editingTaskId, input);
-    } else {
-      await createTask(input);
+  const bestStreak = useMemo(() => {
+    let max = 0;
+    for (const val of streakByTaskId.values()) {
+      if (val > max) max = val;
     }
-  };
+    return max;
+  }, [streakByTaskId]);
+
+  const handleSaveTask = useCallback(
+    async (input: TaskInput, editingTaskId?: string) => {
+      if (editingTaskId) {
+        await updateTask(editingTaskId, input);
+      } else {
+        await createTask(input);
+      }
+    },
+    [createTask, updateTask]
+  );
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -387,7 +492,7 @@ export function KanbanBoard({
           </div>
 
           {/* Center: Daily Progress */}
-          <div className="hidden lg:flex items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/70 px-4 py-2 min-w-[250px]">
+          <div className="hidden lg:flex items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/70 px-4 py-2 min-w-[240px]">
             <div className="flex-1">
               <div className="flex items-center justify-between text-xs mb-1">
                 <span className="font-medium text-zinc-600 dark:text-zinc-300">
@@ -398,7 +503,7 @@ export function KanbanBoard({
                 </span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                <motion.div
+                <m.div
                   className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500"
                   initial={false}
                   animate={{ width: `${progressPercent}%` }}
@@ -408,18 +513,31 @@ export function KanbanBoard({
             </div>
           </div>
 
-          {/* Right: Actions, Language, Theme & User */}
+          {/* Right: Actions, Stats, PWA, Language, Theme & User */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => handleOpenNewTask()}
               disabled={columns.length === 0}
+              title={`${t.board.newTask} (N)`}
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">{t.board.newTask}</span>
-            </motion.button>
+            </m.button>
+
+            <m.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setStatsOpen(true)}
+              title={t.board.statsBtn}
+              aria-label={t.board.statsBtn}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <BarChart3 className="h-4 w-4 text-indigo-500" />
+              <span className="hidden xl:inline">{t.board.statsBtn}</span>
+            </m.button>
 
             <InstallPwaButton />
             <LanguageSwitcher />
@@ -438,7 +556,7 @@ export function KanbanBoard({
                   {userInitial}
                 </div>
               )}
-              <div className="hidden xl:block leading-tight">
+              <div className="hidden 2xl:block leading-tight">
                 <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200 max-w-[130px] truncate">
                   {user.name}
                 </p>
@@ -474,7 +592,7 @@ export function KanbanBoard({
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-              <motion.div
+              <m.div
                 className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500"
                 initial={false}
                 animate={{ width: `${progressPercent}%` }}
@@ -483,9 +601,10 @@ export function KanbanBoard({
             </div>
           </div>
         </div>
+
         {/* Schema Missing Banner */}
         {schemaMissing && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-900 dark:text-amber-200"
@@ -503,13 +622,13 @@ export function KanbanBoard({
                 </p>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Midnight Reset Toast Banner */}
         <AnimatePresence>
           {midnightNotice && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
@@ -526,14 +645,14 @@ export function KanbanBoard({
               >
                 <X className="h-3.5 w-3.5" />
               </button>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 
         {/* Error Banner */}
         <AnimatePresence>
           {errorMessage && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
@@ -550,17 +669,18 @@ export function KanbanBoard({
               >
                 <X className="h-3.5 w-3.5" />
               </button>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 
-        {/* Toolbar: Search + Category Filters + Daily Reset */}
+        {/* Toolbar: Search + Category Filters + Sorting + Daily Reset */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {/* Search */}
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -606,8 +726,23 @@ export function KanbanBoard({
             </div>
           </div>
 
-          {/* Right Controls: Daily Filter + Manual Reset */}
+          {/* Right Controls: Sort Mode + Daily Filter + Manual Reset */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* Sort Mode Selector */}
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+              <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
+              <select
+                aria-label={t.board.sortLabel}
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                className="bg-transparent text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
+              >
+                <option value="manual">{t.board.sortManual}</option>
+                <option value="time">{t.board.sortTime}</option>
+                <option value="priority">{t.board.sortPriority}</option>
+              </select>
+            </div>
+
             <button
               type="button"
               onClick={() => setOnlyDaily((prev) => !prev)}
@@ -622,7 +757,7 @@ export function KanbanBoard({
             </button>
 
             {completedDailyCount > 0 && (
-              <motion.button
+              <m.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => void resetExpiredDailyTasks(true)}
@@ -631,7 +766,7 @@ export function KanbanBoard({
               >
                 <RotateCw className="h-3.5 w-3.5" />
                 {t.board.resetDailyBtn} ({completedDailyCount})
-              </motion.button>
+              </m.button>
             )}
           </div>
         </div>
@@ -639,7 +774,7 @@ export function KanbanBoard({
         {/* Starter Routine Banner when empty */}
         <AnimatePresence>
           {!schemaMissing && columns.length > 0 && tasks.length === 0 && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
@@ -658,15 +793,15 @@ export function KanbanBoard({
                   </p>
                 </div>
               </div>
-              <motion.button
+              <m.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => void loadStarterRoutine()}
                 className="shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all cursor-pointer"
               >
                 {t.board.starterBtn}
-              </motion.button>
-            </motion.div>
+              </m.button>
+            </m.div>
           )}
         </AnimatePresence>
 
@@ -679,32 +814,28 @@ export function KanbanBoard({
           onDragEnd={handleDragEnd}
         >
           <div className="flex flex-1 items-start gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-6">
-            {columns.map((column) => {
-              const colTasks = filteredTasks
-                .filter((t) => t.column_id === column.id)
-                .sort((a, b) => a.position - b.position);
-
-              return (
-                <KanbanColumn
-                  key={column.id}
-                  column={column}
-                  tasks={colTasks}
-                  categories={allCategories}
-                  canDelete={columns.length > 1}
-                  onAddTask={handleOpenNewTask}
-                  onEditTask={handleEditTask}
-                  onToggleComplete={toggleQuickComplete}
-                  onRenameColumn={renameColumn}
-                  onDeleteColumn={deleteColumn}
-                />
-              );
-            })}
+            {columns.map((column) => (
+              <KanbanColumn
+                key={column.id}
+                column={column}
+                tasks={tasksByColumn.get(column.id) ?? []}
+                categories={allCategories}
+                streakByTaskId={streakByTaskId}
+                canDelete={columns.length > 1}
+                onAddTask={handleOpenNewTask}
+                onEditTask={handleEditTask}
+                onToggleComplete={toggleQuickComplete}
+                onFocusTask={setFocusTask}
+                onRenameColumn={renameColumn}
+                onDeleteColumn={deleteColumn}
+              />
+            ))}
 
             {/* Add New Column Card */}
             {!schemaMissing && (
               <div className="w-[85vw] max-w-[340px] sm:w-[300px] shrink-0 snap-center">
                 {addingColumn ? (
-                  <motion.form
+                  <m.form
                     initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     onSubmit={handleAddColumnSubmit}
@@ -736,7 +867,7 @@ export function KanbanBoard({
                         {t.board.cancelBtn}
                       </button>
                     </div>
-                  </motion.form>
+                  </m.form>
                 ) : (
                   <button
                     type="button"
@@ -756,6 +887,7 @@ export function KanbanBoard({
               <TaskCard
                 task={activeTask}
                 category={resolveCategory(activeTask.category, allCategories)}
+                streak={streakByTaskId.get(activeTask.id) ?? 0}
                 isDone={activeTask.column_id === doneColumnId}
                 onEdit={() => {}}
                 onToggleComplete={() => {}}
@@ -766,19 +898,62 @@ export function KanbanBoard({
         </DndContext>
       </main>
 
-      {/* Task Create/Edit Modal */}
-      <TaskModal
-        open={modalOpen}
-        columns={columns}
-        categories={allCategories}
-        defaultColumnId={defaultColumnId}
-        editingTask={editingTask}
-        onClose={() => setModalOpen(false)}
-        onSave={handleSaveTask}
-        onDelete={deleteTask}
-        onCreateCategory={createCategory}
-        onDeleteCategory={deleteCategory}
-      />
+      {/* Undo Delete Toast */}
+      <AnimatePresence>
+        {pendingDeleteTask && (
+          <m.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs text-zinc-100 shadow-2xl"
+          >
+            <span>
+              {t.board.undoDeleted}:{" "}
+              <strong className="font-semibold">
+                {pendingDeleteTask.title}
+              </strong>
+            </span>
+            <button
+              type="button"
+              onClick={undoDeleteTask}
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+            >
+              <Undo2 className="h-3 w-3" />
+              {t.board.undoAction}
+            </button>
+          </m.div>
+        )}
+      </AnimatePresence>
+
+      {/* Lazy-loaded Modals & Pomodoro Focus Widget */}
+      {modalOpen && (
+        <TaskModal
+          open={modalOpen}
+          columns={columns}
+          categories={allCategories}
+          defaultColumnId={defaultColumnId}
+          editingTask={editingTask}
+          onClose={() => setModalOpen(false)}
+          onSave={handleSaveTask}
+          onDelete={deleteTask}
+          onCreateCategory={createCategory}
+          onDeleteCategory={deleteCategory}
+        />
+      )}
+
+      {statsOpen && (
+        <StatsModal
+          open={statsOpen}
+          onClose={() => setStatsOpen(false)}
+          completions={completions}
+          categories={allCategories}
+          bestStreak={bestStreak}
+        />
+      )}
+
+      {focusTask && (
+        <PomodoroWidget task={focusTask} onClose={() => setFocusTask(null)} />
+      )}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import { memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   CheckCircle2,
   Circle,
@@ -10,6 +11,9 @@ import {
   Calendar,
   RotateCw,
   GripVertical,
+  Flame,
+  ListChecks,
+  Timer,
 } from "lucide-react";
 import {
   PRIORITY_META,
@@ -22,18 +26,22 @@ import { CategoryIcon } from "./CategoryIcon";
 interface TaskCardProps {
   task: KanbanTask;
   category: ResolvedCategory;
+  streak?: number;
   isDone: boolean;
   onEdit: (task: KanbanTask) => void;
   onToggleComplete: (task: KanbanTask) => void;
+  onFocus?: (task: KanbanTask) => void;
   isOverlay?: boolean;
 }
 
-export function TaskCard({
+export const TaskCard = memo(function TaskCard({
   task,
   category,
+  streak = 0,
   isDone,
   onEdit,
   onToggleComplete,
+  onFocus,
   isOverlay = false,
 }: TaskCardProps) {
   const { t, dateLocale } = useI18n();
@@ -70,13 +78,20 @@ export function TaskCard({
       }).format(new Date(`${task.due_date}T12:00:00`))
     : null;
 
+  const subtasks = task.subtasks ?? [];
+  const completedSubtasks = subtasks.filter((s) => s.done).length;
+  const subtaskPct =
+    subtasks.length > 0
+      ? Math.round((completedSubtasks / subtasks.length) * 100)
+      : 0;
+
   return (
     <div ref={setNodeRef} style={style}>
-      <motion.div
+      <m.div
         initial={isOverlay ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: isDragging ? 0.4 : 1, y: 0 }}
         whileHover={isOverlay || isDragging ? undefined : { y: -2 }}
-        transition={{ duration: 0.18, ease: "easeOut" }}
+        transition={{ duration: 0.16, ease: "easeOut" }}
         onClick={() => !isOverlay && onEdit(task)}
         className={`group relative rounded-xl border bg-white dark:bg-zinc-900 p-3.5 transition-colors select-none ${
           isDragging
@@ -86,10 +101,10 @@ export function TaskCard({
             : "border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-xs hover:shadow-md hover:shadow-zinc-900/5 dark:hover:shadow-black/30 cursor-pointer"
         }`}
       >
-        {/* Top Row: Category + Priority + Drag Handle */}
+        {/* Top Row: Category + Priority + Focus + Drag Handle */}
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium max-w-[165px] ${category.badgeClass}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium max-w-[155px] ${category.badgeClass}`}
           >
             <CategoryIcon
               icon={category.icon}
@@ -98,16 +113,31 @@ export function TaskCard({
             <span className="truncate">{category.label}</span>
           </span>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <span
               title={`${t.board.priorityPrefix}: ${priorityLabel}`}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mr-0.5"
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${priority.dotClass}`}
               />
               <span className="hidden sm:inline">{priorityLabel}</span>
             </span>
+
+            {onFocus && !isDone && !isOverlay && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onFocus(task);
+                }}
+                title={t.board.focusBtn}
+                aria-label={t.board.focusBtn}
+                className="rounded-md p-1 text-zinc-400 hover:text-indigo-500 hover:bg-indigo-500/10 transition-colors cursor-pointer"
+              >
+                <Timer className="h-3.5 w-3.5" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -124,7 +154,7 @@ export function TaskCard({
 
         {/* Main Content: Quick Check + Title + Description */}
         <div className="flex items-start gap-2.5">
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.85 }}
             onClick={(e) => {
@@ -139,7 +169,7 @@ export function TaskCard({
             ) : (
               <Circle className="h-4 w-4" />
             )}
-          </motion.button>
+          </m.button>
 
           <div className="min-w-0 flex-1">
             <h4
@@ -159,8 +189,27 @@ export function TaskCard({
           </div>
         </div>
 
-        {/* Footer Meta: Time, Due Date, Midnight Reset Badge */}
-        {(task.scheduled_time || formattedDate || task.is_daily) && (
+        {/* Subtasks Progress Bar */}
+        {subtasks.length > 0 && (
+          <div className="mt-2.5 space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <ListChecks className="h-3 w-3 text-indigo-500" />
+                {completedSubtasks}/{subtasks.length}
+              </span>
+              <span>{subtaskPct}%</span>
+            </div>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              <div
+                className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                style={{ width: `${subtaskPct}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Footer Meta: Time, Due Date, Streak, Midnight Reset Badge */}
+        {(task.scheduled_time || formattedDate || task.is_daily || streak > 0) && (
           <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
               {task.scheduled_time && (
@@ -177,18 +226,30 @@ export function TaskCard({
               )}
             </div>
 
-            {task.is_daily && (
-              <span
-                title={t.board.resetsAtMidnightTooltip}
-                className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400"
-              >
-                <RotateCw className="h-3 w-3" />
-                {t.board.resetsAtMidnight}
-              </span>
-            )}
+            <div className="flex items-center gap-1.5">
+              {streak > 0 && (
+                <span
+                  title={t.board.streakTooltip(streak)}
+                  className="inline-flex items-center gap-0.5 rounded-md bg-orange-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-orange-600 dark:text-orange-400"
+                >
+                  <Flame className="h-3 w-3" />
+                  {streak}d
+                </span>
+              )}
+
+              {task.is_daily && (
+                <span
+                  title={t.board.resetsAtMidnightTooltip}
+                  className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400"
+                >
+                  <RotateCw className="h-3 w-3" />
+                  {t.board.resetsAtMidnight}
+                </span>
+              )}
+            </div>
           </div>
         )}
-      </motion.div>
+      </m.div>
     </div>
   );
-}
+});

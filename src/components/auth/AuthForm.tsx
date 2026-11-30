@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
 import { useI18n } from "@/i18n/I18nContext";
 import {
@@ -133,7 +133,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
   };
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 14, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.28, ease: "easeOut" }}
@@ -183,7 +183,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
       </div>
 
       {/* Google OAuth Button */}
-      <motion.button
+      <m.button
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={handleGoogleLogin}
@@ -213,7 +213,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
           </svg>
         )}
         {t.auth.continueGoogle}
-      </motion.button>
+      </m.button>
 
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
@@ -228,7 +228,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
 
       <AnimatePresence>
         {error && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
@@ -236,11 +236,11 @@ export function AuthForm({ initialError }: { initialError?: string }) {
           >
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
             <span>{error}</span>
-          </motion.div>
+          </m.div>
         )}
 
         {successMessage && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
@@ -248,7 +248,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
           >
             <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
             <span>{successMessage}</span>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -337,7 +337,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
           </div>
         </div>
 
-        <motion.button
+        <m.button
           type="submit"
           whileTap={{ scale: 0.98 }}
           disabled={loading || googleLoading}
@@ -345,8 +345,8 @@ export function AuthForm({ initialError }: { initialError?: string }) {
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           {mode === "login" ? t.auth.submitLogin : t.auth.submitSignup}
-        </motion.button>
+        </m.button>
       </form>
-    </motion.div>
+    </m.div>
   );
 }

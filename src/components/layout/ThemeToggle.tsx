@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Moon, Sun } from "lucide-react";
 import { useI18n } from "@/i18n/I18nContext";
 
@@ -34,7 +34,7 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
   }
 
   return (
-    <motion.button
+    <m.button
       type="button"
       whileTap={{ scale: 0.94 }}
       onClick={toggleTheme}
@@ -46,7 +46,7 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
     >
       <AnimatePresence mode="wait" initial={false}>
         {dark ? (
-          <motion.span
+          <m.span
             key="sun"
             initial={{ rotate: -90, opacity: 0, scale: 0.7 }}
             animate={{ rotate: 0, opacity: 1, scale: 1 }}
@@ -55,9 +55,9 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
             className="flex items-center"
           >
             <Sun className="h-4 w-4 text-amber-400" />
-          </motion.span>
+          </m.span>
         ) : (
-          <motion.span
+          <m.span
             key="moon"
             initial={{ rotate: 90, opacity: 0, scale: 0.7 }}
             animate={{ rotate: 0, opacity: 1, scale: 1 }}
@@ -66,12 +66,12 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
             className="flex items-center"
           >
             <Moon className="h-4 w-4 text-indigo-500" />
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
       {showLabel && (
         <span>{dark ? t.theme.dark : t.theme.light}</span>
       )}
-    </motion.button>
+    </m.button>
   );
 }

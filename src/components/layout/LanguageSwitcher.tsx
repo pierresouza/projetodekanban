@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Globe, Check } from "lucide-react";
 import { useI18n } from "@/i18n/I18nContext";
 import { LOCALE_META, type Locale } from "@/i18n/translations";
@@ -14,7 +14,7 @@ export function LanguageSwitcher() {
 
   return (
     <div className="relative">
-      <motion.button
+      <m.button
         type="button"
         whileTap={{ scale: 0.95 }}
         onClick={() => setOpen((prev) => !prev)}
@@ -24,7 +24,7 @@ export function LanguageSwitcher() {
       >
         <Globe className="h-3.5 w-3.5 text-indigo-500" />
         <span>{LOCALE_META[locale].code}</span>
-      </motion.button>
+      </m.button>
 
       <AnimatePresence>
         {open && (
@@ -33,7 +33,7 @@ export function LanguageSwitcher() {
               className="fixed inset-0 z-30"
               onClick={() => setOpen(false)}
             />
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -6, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.96 }}
@@ -66,7 +66,7 @@ export function LanguageSwitcher() {
                   </button>
                 );
               })}
-            </motion.div>
+            </m.div>
           </>
         )}
       </AnimatePresence>

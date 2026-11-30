@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   Dumbbell,
   BookOpen,
@@ -55,7 +55,7 @@ export function LoginView({ initialError }: { initialError?: string }) {
           </span>
         </div>
 
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
@@ -79,7 +79,7 @@ export function LoginView({ initialError }: { initialError?: string }) {
               </span>
             ))}
           </div>
-        </motion.div>
+        </m.div>
 
         <div className="relative z-10 grid grid-cols-2 gap-4 pt-8 border-t border-white/10">
           <div className="flex items-start gap-3">
