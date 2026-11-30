@@ -2,10 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { useI18n } from "@/i18n/I18nContext";
 import {
   DEFAULT_COLUMNS,
+  getAllCategories,
   getLocalDateString,
   getMsUntilNextMidnight,
+  slugifyCategory,
+  type CategoryColorKey,
+  type CategoryIconKey,
+  type CustomCategory,
   type KanbanColumn,
   type KanbanTask,
   type TaskCategory,
@@ -25,22 +31,41 @@ export interface TaskInput {
   is_daily: boolean;
 }
 
+export interface CategoryInput {
+  name: string;
+  color: CategoryColorKey;
+  icon: CategoryIconKey;
+}
+
 interface UseKanbanProps {
   userId: string;
   initialColumns: KanbanColumn[];
   initialTasks: KanbanTask[];
+  initialCategories: CustomCategory[];
   schemaMissing?: boolean;
+  categoriesTableMissing?: boolean;
 }
 
 export function useKanban({
   userId,
   initialColumns,
   initialTasks,
+  initialCategories,
   schemaMissing = false,
+  categoriesTableMissing = false,
 }: UseKanbanProps) {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const supabase = useMemo(() => createClient(), []);
   const [columns, setColumns] = useState<KanbanColumn[]>(initialColumns);
   const [tasks, setTasks] = useState<KanbanTask[]>(initialTasks);
+  const [customCategories, setCustomCategories] =
+    useState<CustomCategory[]>(initialCategories);
+  const [useLocalCategories, setUseLocalCategories] = useState(
+    categoriesTableMissing
+  );
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("saved");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [midnightNotice, setMidnightNotice] = useState<string | null>(null);
@@ -51,13 +76,32 @@ export function useKanban({
   columnsRef.current = columns;
   tasksRef.current = tasks;
 
+  const localCatStorageKey = `rotinaflow-custom-categories-${userId}`;
+
+  // Load local fallback categories if categories table hasn't been created in Supabase yet
+  useEffect(() => {
+    if (!useLocalCategories) return;
+    try {
+      const raw = localStorage.getItem(localCatStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as CustomCategory[];
+        if (Array.isArray(parsed)) {
+          setCustomCategories(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [localCatStorageKey, useLocalCategories]);
+
+  const allCategories = useMemo(
+    () => getAllCategories(customCategories, t),
+    [customCategories, t]
+  );
+
   const getDoneColumn = useCallback(
     (cols: KanbanColumn[] = columnsRef.current) => {
-      return (
-        cols.find((c) => c.is_done) ??
-        cols[cols.length - 1] ??
-        null
-      );
+      return cols.find((c) => c.is_done) ?? cols[cols.length - 1] ?? null;
     },
     []
   );
@@ -88,9 +132,7 @@ export function useKanban({
 
       if (error) {
         setSyncStatus("error");
-        setErrorMessage(
-          "Não foi possível criar as colunas iniciais. Verifique se o schema SQL foi executado no Supabase."
-        );
+        setErrorMessage(tRef.current.errors.seedColumns);
         return;
       }
 
@@ -154,7 +196,6 @@ export function useKanban({
         positionMap.set(task.id, existingStartCount + index);
       });
 
-      // Optimistic update
       setTasks((prev) =>
         prev.map((task) =>
           resetIds.has(task.id)
@@ -188,13 +229,19 @@ export function useKanban({
 
       if (hasError) {
         setSyncStatus("error");
-        setErrorMessage("Erro ao resetar tarefas diárias no Supabase.");
+        setErrorMessage(tRef.current.errors.resetDaily);
       } else {
         setSyncStatus("saved");
         setMidnightNotice(
           forceAllCompletedDaily
-            ? `${tasksToReset.length} tarefa(s) diária(s) retornaram para "${startColumn.title}".`
-            : `Novo dia! ${tasksToReset.length} tarefa(s) diária(s) voltaram automaticamente para "${startColumn.title}".`
+            ? tRef.current.board.midnightManualNotice(
+                tasksToReset.length,
+                startColumn.title
+              )
+            : tRef.current.board.midnightAutoNotice(
+                tasksToReset.length,
+                startColumn.title
+              )
         );
       }
 
@@ -234,6 +281,119 @@ export function useKanban({
     };
   }, [resetExpiredDailyTasks, schemaMissing]);
 
+  const createCategory = useCallback(
+    async (input: CategoryInput): Promise<CustomCategory | null> => {
+      const trimmed = input.name.trim();
+      if (!trimmed) return null;
+
+      const slug = slugifyCategory(trimmed);
+      const localRecord: CustomCategory = {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        slug,
+        name: trimmed,
+        color: input.color,
+        icon: input.icon,
+        created_at: new Date().toISOString(),
+      };
+
+      if (useLocalCategories) {
+        setCustomCategories((prev) => {
+          const next = [...prev, localRecord];
+          try {
+            localStorage.setItem(localCatStorageKey, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        return localRecord;
+      }
+
+      setSyncStatus("saving");
+      setErrorMessage(null);
+
+      const { data, error } = await supabase
+        .from("categories")
+        .insert({
+          user_id: userId,
+          slug,
+          name: trimmed,
+          color: input.color,
+          icon: input.icon,
+        })
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        // Fallback smoothly to localStorage if table doesn't exist yet
+        const msg = error?.message?.toLowerCase() ?? "";
+        if (
+          error?.code === "42P01" ||
+          msg.includes("does not exist") ||
+          msg.includes("schema cache")
+        ) {
+          setUseLocalCategories(true);
+          setCustomCategories((prev) => {
+            const next = [...prev, localRecord];
+            try {
+              localStorage.setItem(localCatStorageKey, JSON.stringify(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          });
+          setSyncStatus("saved");
+          return localRecord;
+        }
+
+        setSyncStatus("error");
+        setErrorMessage(tRef.current.errors.createCategory);
+        return null;
+      }
+
+      const created = data as CustomCategory;
+      setCustomCategories((prev) => [...prev, created]);
+      setSyncStatus("saved");
+      return created;
+    },
+    [localCatStorageKey, supabase, useLocalCategories, userId]
+  );
+
+  const deleteCategory = useCallback(
+    async (categoryRecordId: string) => {
+      const previous = customCategories;
+      const nextList = previous.filter((c) => c.id !== categoryRecordId);
+      setCustomCategories(nextList);
+
+      if (useLocalCategories) {
+        try {
+          localStorage.setItem(localCatStorageKey, JSON.stringify(nextList));
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      setSyncStatus("saving");
+      const { error } = await supabase
+        .from("categories")
+        .delete()
+        .eq("id", categoryRecordId)
+        .eq("user_id", userId);
+
+      if (error) {
+        setCustomCategories(previous);
+        setSyncStatus("error");
+        setErrorMessage(tRef.current.errors.deleteCategory);
+        return;
+      }
+
+      setSyncStatus("saved");
+    },
+    [customCategories, localCatStorageKey, supabase, useLocalCategories, userId]
+  );
+
   const createTask = useCallback(
     async (input: TaskInput) => {
       const doneCol = getDoneColumn();
@@ -270,7 +430,7 @@ export function useKanban({
 
       if (error || !data) {
         setSyncStatus("error");
-        setErrorMessage("Não foi possível salvar a tarefa.");
+        setErrorMessage(tRef.current.errors.saveTask);
         return null;
       }
 
@@ -330,7 +490,7 @@ export function useKanban({
 
       if (error) {
         setSyncStatus("error");
-        setErrorMessage("Não foi possível atualizar a tarefa.");
+        setErrorMessage(tRef.current.errors.updateTask);
         setTasks((prev) =>
           prev.map((t) => (t.id === taskId ? existing : t))
         );
@@ -358,7 +518,7 @@ export function useKanban({
       if (error) {
         setTasks(previous);
         setSyncStatus("error");
-        setErrorMessage("Não foi possível excluir a tarefa.");
+        setErrorMessage(tRef.current.errors.deleteTask);
         return;
       }
 
@@ -405,7 +565,7 @@ export function useKanban({
           prev.map((t) => (t.id === task.id ? task : t))
         );
         setSyncStatus("error");
-        setErrorMessage("Erro ao atualizar status da tarefa.");
+        setErrorMessage(tRef.current.errors.toggleStatus);
         return;
       }
 
@@ -421,7 +581,6 @@ export function useKanban({
       const nowIso = new Date().toISOString();
       const today = getLocalDateString();
 
-      // Recompute clean sequential positions per affected column
       const normalized = nextTasks.map((t) => ({ ...t }));
       for (const colId of affectedSet) {
         const colTasks = normalized
@@ -464,7 +623,7 @@ export function useKanban({
 
       if (results.some((r) => r.error)) {
         setSyncStatus("error");
-        setErrorMessage("Erro ao salvar nova posição das tarefas.");
+        setErrorMessage(tRef.current.errors.reorderTasks);
       } else {
         setSyncStatus("saved");
       }
@@ -493,7 +652,7 @@ export function useKanban({
 
       if (error || !data) {
         setSyncStatus("error");
-        setErrorMessage("Não foi possível criar a coluna.");
+        setErrorMessage(tRef.current.errors.createColumn);
         return;
       }
 
@@ -523,7 +682,7 @@ export function useKanban({
       if (error) {
         setColumns(prevCols);
         setSyncStatus("error");
-        setErrorMessage("Não foi possível renomear a coluna.");
+        setErrorMessage(tRef.current.errors.renameColumn);
         return;
       }
 
@@ -552,7 +711,7 @@ export function useKanban({
         setColumns(prevCols);
         setTasks(prevTasks);
         setSyncStatus("error");
-        setErrorMessage("Não foi possível excluir a coluna.");
+        setErrorMessage(tRef.current.errors.deleteColumn);
         return;
       }
 
@@ -565,43 +724,44 @@ export function useKanban({
     const startCol = getStartColumn();
     if (!startCol) return;
 
+    const st = tRef.current.starterTasks;
     const starterTasks = [
       {
-        title: "Acordar no horário e beber água",
-        description: "Levantar sem soneca e começar o dia hidratado.",
-        category: "hora_de_acordar" as TaskCategory,
+        title: st.wakeTitle,
+        description: st.wakeDesc,
+        category: "hora_de_acordar",
         priority: "high" as TaskPriority,
         scheduled_time: "06:30",
         is_daily: true,
       },
       {
-        title: "Alimentação — Preparar refeições do dia",
-        description: "Café da manhã reforçado, almoço equilibrado e 2L de água.",
-        category: "alimentacao" as TaskCategory,
+        title: st.foodTitle,
+        description: st.foodDesc,
+        category: "alimentacao",
         priority: "medium" as TaskPriority,
         scheduled_time: "07:30",
         is_daily: true,
       },
       {
-        title: "Bloco de foco no Trabalho",
-        description: "Priorizar as 3 entregas mais importantes do dia.",
-        category: "trabalho" as TaskCategory,
+        title: st.workTitle,
+        description: st.workDesc,
+        category: "trabalho",
         priority: "high" as TaskPriority,
         scheduled_time: "09:00",
         is_daily: false,
       },
       {
-        title: "Treino na Academia",
-        description: "Treino completo + 15 min de cardio.",
-        category: "academia" as TaskCategory,
+        title: st.gymTitle,
+        description: st.gymDesc,
+        category: "academia",
         priority: "high" as TaskPriority,
         scheduled_time: "18:00",
         is_daily: true,
       },
       {
-        title: "Sessão de Estudos (1h)",
-        description: "Revisar anotações e praticar exercícios.",
-        category: "estudos" as TaskCategory,
+        title: st.studyTitle,
+        description: st.studyDesc,
+        category: "estudos",
         priority: "medium" as TaskPriority,
         scheduled_time: "20:00",
         is_daily: true,
@@ -609,8 +769,8 @@ export function useKanban({
     ];
 
     setSyncStatus("saving");
-    const payload = starterTasks.map((t, idx) => ({
-      ...t,
+    const payload = starterTasks.map((item, idx) => ({
+      ...item,
       user_id: userId,
       column_id: startCol.id,
       due_date: null,
@@ -626,7 +786,7 @@ export function useKanban({
 
     if (error || !data) {
       setSyncStatus("error");
-      setErrorMessage("Erro ao carregar rotina exemplo.");
+      setErrorMessage(tRef.current.errors.loadStarter);
       return;
     }
 
@@ -638,6 +798,10 @@ export function useKanban({
     columns,
     tasks,
     setTasks,
+    allCategories,
+    customCategories,
+    createCategory,
+    deleteCategory,
     syncStatus,
     errorMessage,
     setErrorMessage,

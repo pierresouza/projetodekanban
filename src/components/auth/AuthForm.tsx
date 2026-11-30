@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
+import { useI18n } from "@/i18n/I18nContext";
 import {
   Eye,
   EyeOff,
@@ -17,6 +19,7 @@ import {
 type AuthMode = "login" | "signup";
 
 export function AuthForm({ initialError }: { initialError?: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const supabase = createClient();
 
@@ -30,7 +33,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
   const [error, setError] = useState<string | null>(
     initialError
       ? initialError === "auth_callback_failed"
-        ? "Não foi possível concluir o login com o Google. Tente novamente."
+        ? t.auth.googleCallbackError
         : initialError
       : null
   );
@@ -39,16 +42,16 @@ export function AuthForm({ initialError }: { initialError?: string }) {
   const translateAuthError = (message: string) => {
     const lower = message.toLowerCase();
     if (lower.includes("invalid login credentials")) {
-      return "E-mail ou senha incorretos.";
+      return t.auth.errInvalidCredentials;
     }
     if (lower.includes("user already registered")) {
-      return "Este e-mail já está cadastrado. Tente fazer login.";
+      return t.auth.errAlreadyRegistered;
     }
     if (lower.includes("password should be at least")) {
-      return "A senha precisa ter pelo menos 6 caracteres.";
+      return t.auth.errShortPassword;
     }
     if (lower.includes("email not confirmed")) {
-      return "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.";
+      return t.auth.errEmailNotConfirmed;
     }
     return message;
   };
@@ -94,15 +97,13 @@ export function AuthForm({ initialError }: { initialError?: string }) {
           router.push("/");
           router.refresh();
         } else {
-          setSuccessMessage(
-            "Conta criada! Verifique seu e-mail para confirmar o cadastro e acessar seu Kanban."
-          );
+          setSuccessMessage(t.auth.signupSuccess);
           setMode("login");
           setPassword("");
         }
       }
     } catch {
-      setError("Ocorreu um erro inesperado. Tente novamente.");
+      setError(t.auth.unexpectedError);
     } finally {
       setLoading(false);
     }
@@ -126,13 +127,18 @@ export function AuthForm({ initialError }: { initialError?: string }) {
         setGoogleLoading(false);
       }
     } catch {
-      setError("Não foi possível iniciar o login com Google.");
+      setError(t.auth.googleInitError);
       setGoogleLoading(false);
     }
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-7 sm:p-8 shadow-xl shadow-zinc-900/5 dark:shadow-black/30 backdrop-blur">
+    <motion.div
+      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.28, ease: "easeOut" }}
+      className="w-full max-w-md rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-7 sm:p-8 shadow-xl shadow-zinc-900/5 dark:shadow-black/30 backdrop-blur"
+    >
       {/* Mode Switcher */}
       <div className="grid grid-cols-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 p-1 mb-6">
         <button
@@ -148,7 +154,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
               : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
           }`}
         >
-          Entrar
+          {t.auth.tabLogin}
         </button>
         <button
           type="button"
@@ -163,26 +169,23 @@ export function AuthForm({ initialError }: { initialError?: string }) {
               : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
           }`}
         >
-          Criar conta
+          {t.auth.tabSignup}
         </button>
       </div>
 
       <div className="mb-6">
         <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {mode === "login"
-            ? "Bem-vindo de volta"
-            : "Crie sua conta gratuita"}
+          {mode === "login" ? t.auth.welcomeBack : t.auth.createAccountTitle}
         </h2>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          {mode === "login"
-            ? "Acesse suas tarefas e acompanhe sua rotina de qualquer lugar."
-            : "Salve suas tarefas na nuvem e nunca perca seu progresso."}
+          {mode === "login" ? t.auth.loginSubtitle : t.auth.signupSubtitle}
         </p>
       </div>
 
       {/* Google OAuth Button */}
-      <button
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.98 }}
         onClick={handleGoogleLogin}
         disabled={googleLoading || loading}
         className="w-full flex items-center justify-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/70 px-4 py-2.5 text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-60 cursor-pointer"
@@ -209,8 +212,8 @@ export function AuthForm({ initialError }: { initialError?: string }) {
             />
           </svg>
         )}
-        Continuar com Google
-      </button>
+        {t.auth.continueGoogle}
+      </motion.button>
 
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
@@ -218,24 +221,36 @@ export function AuthForm({ initialError }: { initialError?: string }) {
         </div>
         <div className="relative flex justify-center text-xs uppercase">
           <span className="bg-white dark:bg-zinc-900 px-3 text-zinc-400">
-            ou continue com e-mail
+            {t.auth.orEmail}
           </span>
         </div>
       </div>
 
-      {error && (
-        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400">
-          <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400"
+          >
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </motion.div>
+        )}
 
-      {successMessage && (
-        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
-          <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
-          <span>{successMessage}</span>
-        </div>
-      )}
+        {successMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
+          >
+            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
+            <span>{successMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {mode === "signup" && (
@@ -244,7 +259,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
               htmlFor="name"
               className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
             >
-              Nome
+              {t.auth.nameLabel}
             </label>
             <div className="relative">
               <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -254,7 +269,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Seu nome"
+                placeholder={t.auth.namePlaceholder}
                 className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-800/60 pl-10 pr-3.5 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </div>
@@ -266,7 +281,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
             htmlFor="email"
             className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
           >
-            E-mail
+            {t.auth.emailLabel}
           </label>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -277,7 +292,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="voce@exemplo.com"
+              placeholder={t.auth.emailPlaceholder}
               className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-800/60 pl-10 pr-3.5 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
@@ -288,7 +303,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
             htmlFor="password"
             className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
           >
-            Senha
+            {t.auth.passwordLabel}
           </label>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -302,14 +317,16 @@ export function AuthForm({ initialError }: { initialError?: string }) {
               }
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mínimo 6 caracteres"
+              placeholder={t.auth.passwordPlaceholder}
               className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-800/60 pl-10 pr-10 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 cursor-pointer"
-              aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              aria-label={
+                showPassword ? t.auth.hidePassword : t.auth.showPassword
+              }
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" />
@@ -320,15 +337,16 @@ export function AuthForm({ initialError }: { initialError?: string }) {
           </div>
         </div>
 
-        <button
+        <motion.button
           type="submit"
+          whileTap={{ scale: 0.98 }}
           disabled={loading || googleLoading}
           className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all disabled:opacity-60 cursor-pointer"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          {mode === "login" ? "Entrar no Kanban" : "Criar conta"}
-        </button>
+          {mode === "login" ? t.auth.submitLogin : t.auth.submitSignup}
+        </motion.button>
       </form>
-    </div>
+    </motion.div>
   );
 }

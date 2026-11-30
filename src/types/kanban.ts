@@ -1,12 +1,53 @@
+import type { Translations } from "@/i18n/translations";
+
 export type TaskPriority = "low" | "medium" | "high";
 
-export type TaskCategory =
+export type BuiltInCategory =
   | "academia"
   | "estudos"
   | "trabalho"
   | "alimentacao"
   | "hora_de_acordar"
   | "pessoal";
+
+export type TaskCategory = string;
+
+export type CategoryColorKey =
+  | "orange"
+  | "sky"
+  | "indigo"
+  | "emerald"
+  | "amber"
+  | "rose"
+  | "violet"
+  | "teal"
+  | "zinc";
+
+export type CategoryIconKey =
+  | "dumbbell"
+  | "book"
+  | "briefcase"
+  | "utensils"
+  | "alarm"
+  | "sparkles"
+  | "heart"
+  | "wallet"
+  | "music"
+  | "code"
+  | "home"
+  | "target"
+  | "coffee"
+  | "tag";
+
+export interface CustomCategory {
+  id: string;
+  user_id: string;
+  slug: string;
+  name: string;
+  color: CategoryColorKey;
+  icon: CategoryIconKey;
+  created_at: string;
+}
 
 export interface KanbanColumn {
   id: string;
@@ -36,83 +77,171 @@ export interface KanbanTask {
   updated_at: string;
 }
 
-export interface CategoryMeta {
-  id: TaskCategory;
+export interface ResolvedCategory {
+  id: string;
   label: string;
   badgeClass: string;
   dotColor: string;
+  icon: CategoryIconKey;
+  isCustom: boolean;
+  customRecordId?: string;
 }
 
-export const CATEGORIES: CategoryMeta[] = [
-  {
-    id: "academia",
-    label: "Academia",
+export const CATEGORY_COLOR_PRESETS: Record<
+  CategoryColorKey,
+  { badgeClass: string; dotColor: string; swatchClass: string }
+> = {
+  orange: {
     badgeClass:
       "bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/25",
     dotColor: "#f97316",
+    swatchClass: "bg-orange-500",
   },
-  {
-    id: "estudos",
-    label: "Estudos",
+  sky: {
     badgeClass:
       "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/25",
     dotColor: "#0ea5e9",
+    swatchClass: "bg-sky-500",
   },
-  {
-    id: "trabalho",
-    label: "Trabalho",
+  indigo: {
     badgeClass:
       "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/25",
     dotColor: "#6366f1",
+    swatchClass: "bg-indigo-500",
   },
-  {
-    id: "alimentacao",
-    label: "Alimentação",
+  emerald: {
     badgeClass:
       "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
     dotColor: "#10b981",
+    swatchClass: "bg-emerald-500",
   },
-  {
-    id: "hora_de_acordar",
-    label: "Hora de Acordar",
+  amber: {
     badgeClass:
       "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25",
     dotColor: "#f59e0b",
+    swatchClass: "bg-amber-500",
   },
-  {
-    id: "pessoal",
-    label: "Pessoal",
+  rose: {
+    badgeClass:
+      "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25",
+    dotColor: "#f43f5e",
+    swatchClass: "bg-rose-500",
+  },
+  violet: {
+    badgeClass:
+      "bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/25",
+    dotColor: "#8b5cf6",
+    swatchClass: "bg-violet-500",
+  },
+  teal: {
+    badgeClass:
+      "bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/25",
+    dotColor: "#14b8a6",
+    swatchClass: "bg-teal-500",
+  },
+  zinc: {
     badgeClass:
       "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/25",
     dotColor: "#71717a",
+    swatchClass: "bg-zinc-500",
   },
+};
+
+export const CUSTOM_COLOR_OPTIONS: CategoryColorKey[] = [
+  "violet",
+  "rose",
+  "teal",
+  "sky",
+  "emerald",
+  "orange",
+  "amber",
+  "indigo",
 ];
 
-export const CATEGORY_MAP: Record<TaskCategory, CategoryMeta> =
-  CATEGORIES.reduce(
-    (acc, item) => {
-      acc[item.id] = item;
-      return acc;
-    },
-    {} as Record<TaskCategory, CategoryMeta>
+export const CUSTOM_ICON_OPTIONS: CategoryIconKey[] = [
+  "tag",
+  "target",
+  "heart",
+  "wallet",
+  "code",
+  "book",
+  "coffee",
+  "home",
+  "music",
+  "dumbbell",
+  "sparkles",
+];
+
+const BUILT_IN_CATEGORY_CONFIG: {
+  id: BuiltInCategory;
+  color: CategoryColorKey;
+  icon: CategoryIconKey;
+}[] = [
+  { id: "academia", color: "orange", icon: "dumbbell" },
+  { id: "estudos", color: "sky", icon: "book" },
+  { id: "trabalho", color: "indigo", icon: "briefcase" },
+  { id: "alimentacao", color: "emerald", icon: "utensils" },
+  { id: "hora_de_acordar", color: "amber", icon: "alarm" },
+  { id: "pessoal", color: "zinc", icon: "sparkles" },
+];
+
+export function getAllCategories(
+  customCategories: CustomCategory[],
+  t: Translations
+): ResolvedCategory[] {
+  const builtIn: ResolvedCategory[] = BUILT_IN_CATEGORY_CONFIG.map((item) => {
+    const preset = CATEGORY_COLOR_PRESETS[item.color];
+    return {
+      id: item.id,
+      label: t.categories[item.id],
+      badgeClass: preset.badgeClass,
+      dotColor: preset.dotColor,
+      icon: item.icon,
+      isCustom: false,
+    };
+  });
+
+  const custom: ResolvedCategory[] = customCategories.map((cat) => {
+    const preset =
+      CATEGORY_COLOR_PRESETS[cat.color] ?? CATEGORY_COLOR_PRESETS.violet;
+    return {
+      id: cat.slug,
+      label: cat.name,
+      badgeClass: preset.badgeClass,
+      dotColor: preset.dotColor,
+      icon: cat.icon,
+      isCustom: true,
+      customRecordId: cat.id,
+    };
+  });
+
+  return [...builtIn, ...custom];
+}
+
+export function resolveCategory(
+  categoryId: string,
+  allCategories: ResolvedCategory[]
+): ResolvedCategory {
+  return (
+    allCategories.find((c) => c.id === categoryId) ??
+    allCategories.find((c) => c.id === "pessoal") ??
+    allCategories[0]
   );
+}
 
 export const PRIORITY_META: Record<
   TaskPriority,
-  { label: string; className: string; dotClass: string }
+  { className: string; dotClass: string }
 > = {
   low: {
-    label: "Baixa",
     className: "text-emerald-600 dark:text-emerald-400",
     dotClass: "bg-emerald-500",
   },
   medium: {
-    label: "Média",
     className: "text-amber-600 dark:text-amber-400",
     dotClass: "bg-amber-500",
   },
   high: {
-    label: "Alta",
     className: "text-rose-600 dark:text-rose-400",
     dotClass: "bg-rose-500",
   },
@@ -123,6 +252,16 @@ export const DEFAULT_COLUMNS = [
   { title: "Em Andamento", position: 1, color: "#f59e0b", is_done: false },
   { title: "Concluído", position: 2, color: "#10b981", is_done: true },
 ];
+
+export function slugifyCategory(name: string): string {
+  const base = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return `custom_${base || "cat"}_${Date.now().toString(36).slice(-4)}`;
+}
 
 export function getLocalDateString(date: Date = new Date()): string {
   const year = date.getFullYear();

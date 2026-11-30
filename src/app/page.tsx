@@ -2,7 +2,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
-import type { KanbanColumn, KanbanTask } from "@/types/kanban";
+import type {
+  CustomCategory,
+  KanbanColumn,
+  KanbanTask,
+} from "@/types/kanban";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +22,7 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  const [columnsRes, tasksRes] = await Promise.all([
+  const [columnsRes, tasksRes, categoriesRes] = await Promise.all([
     supabase
       .from("columns")
       .select("*")
@@ -29,6 +33,11 @@ export default async function HomePage() {
       .select("*")
       .eq("user_id", user.id)
       .order("position", { ascending: true }),
+    supabase
+      .from("categories")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
   ]);
 
   const schemaMissing = Boolean(
@@ -38,8 +47,15 @@ export default async function HomePage() {
       columnsRes.error?.message?.toLowerCase().includes("schema cache")
   );
 
+  const categoriesTableMissing = Boolean(
+    categoriesRes.error?.code === "42P01" ||
+      categoriesRes.error?.message?.toLowerCase().includes("does not exist") ||
+      categoriesRes.error?.message?.toLowerCase().includes("schema cache")
+  );
+
   const initialColumns = (columnsRes.data ?? []) as KanbanColumn[];
   const initialTasks = (tasksRes.data ?? []) as KanbanTask[];
+  const initialCategories = (categoriesRes.data ?? []) as CustomCategory[];
 
   const displayName =
     (user.user_metadata?.full_name as string | undefined) ||
@@ -62,7 +78,9 @@ export default async function HomePage() {
       }}
       initialColumns={initialColumns}
       initialTasks={initialTasks}
+      initialCategories={initialCategories}
       schemaMissing={schemaMissing}
+      categoriesTableMissing={categoriesTableMissing}
     />
   );
 }

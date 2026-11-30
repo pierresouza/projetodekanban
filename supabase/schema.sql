@@ -33,12 +33,25 @@ create table if not exists public.tasks (
   updated_at timestamptz not null default now()
 );
 
--- 3. Índices para performance
+-- 3. Tabela de Categorias Personalizadas
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  slug text not null,
+  name text not null,
+  color text not null default 'violet',
+  icon text not null default 'tag',
+  created_at timestamptz not null default now(),
+  unique (user_id, slug)
+);
+
+-- 4. Índices para performance
 create index if not exists idx_columns_user_position on public.columns(user_id, position);
 create index if not exists idx_tasks_user_column_position on public.tasks(user_id, column_id, position);
 create index if not exists idx_tasks_user_daily on public.tasks(user_id, is_daily) where is_daily = true;
+create index if not exists idx_categories_user on public.categories(user_id, created_at);
 
--- 4. Trigger para atualizar updated_at automaticamente
+-- 5. Trigger para atualizar updated_at automaticamente
 create or replace function public.handle_updated_at()
 returns trigger
 language plpgsql
@@ -55,9 +68,10 @@ create trigger set_tasks_updated_at
   for each row
   execute function public.handle_updated_at();
 
--- 5. Row Level Security (RLS)
+-- 6. Row Level Security (RLS)
 alter table public.columns enable row level security;
 alter table public.tasks enable row level security;
+alter table public.categories enable row level security;
 
 -- Políticas para columns
 drop policy if exists "Users can view own columns" on public.columns;
@@ -101,4 +115,26 @@ create policy "Users can update own tasks"
 drop policy if exists "Users can delete own tasks" on public.tasks;
 create policy "Users can delete own tasks"
   on public.tasks for delete
+  using (auth.uid() = user_id);
+
+-- Políticas para categories
+drop policy if exists "Users can view own categories" on public.categories;
+create policy "Users can view own categories"
+  on public.categories for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert own categories" on public.categories;
+create policy "Users can insert own categories"
+  on public.categories for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update own categories" on public.categories;
+create policy "Users can update own categories"
+  on public.categories for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete own categories" on public.categories;
+create policy "Users can delete own categories"
+  on public.categories for delete
   using (auth.uid() = user_id);
