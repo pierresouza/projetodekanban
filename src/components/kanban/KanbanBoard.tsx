@@ -341,9 +341,9 @@ export function KanbanBoard({
     <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-zinc-950 transition-colors duration-200">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/90 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 h-16">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 h-16">
           {/* Brand & Sync Status */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white text-sm font-bold shadow-sm shadow-indigo-600/25">
               RF
             </div>
@@ -408,13 +408,13 @@ export function KanbanBoard({
           </div>
 
           {/* Right: Actions, Language, Theme & User */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => handleOpenNewTask()}
               disabled={columns.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">{t.board.newTask}</span>
@@ -423,16 +423,16 @@ export function KanbanBoard({
             <LanguageSwitcher />
             <ThemeToggle />
 
-            <div className="flex items-center gap-2 pl-2 ml-0.5 border-l border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center gap-2 pl-1.5 sm:pl-2 ml-0.5 border-l border-zinc-200 dark:border-zinc-800">
               {user.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={user.avatarUrl}
                   alt={user.name}
-                  className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-700 object-cover"
+                  className="hidden sm:block h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-700 object-cover"
                 />
               ) : (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
                   {userInitial}
                 </div>
               )}
@@ -459,7 +459,28 @@ export function KanbanBoard({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-4 sm:px-6 py-5 gap-4">
+      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-3 sm:px-6 py-4 sm:py-5 gap-3.5 sm:gap-4">
+        {/* Mobile & Tablet Daily Progress */}
+        <div className="flex lg:hidden items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 px-3.5 py-2.5">
+          <div className="flex-1">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                {t.board.todayProgress}
+              </span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                {completedTasks}/{totalTasks} ({progressPercent}%)
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500"
+                initial={false}
+                animate={{ width: `${progressPercent}%` }}
+                transition={{ type: "spring", stiffness: 120, damping: 20 }}
+              />
+            </div>
+          </div>
+        </div>
         {/* Schema Missing Banner */}
         {schemaMissing && (
           <motion.div
@@ -547,11 +568,11 @@ export function KanbanBoard({
             </div>
 
             {/* Category Pills (Built-in + Custom) */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex w-full sm:w-auto flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("all")}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                   selectedCategory === "all"
                     ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                     : "border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -569,7 +590,7 @@ export function KanbanBoard({
                     onClick={() =>
                       setSelectedCategory(active ? "all" : cat.id)
                     }
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                       active
                         ? cat.badgeClass
                         : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -655,7 +676,7 @@ export function KanbanBoard({
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
         >
-          <div className="flex flex-1 items-start gap-4 overflow-x-auto pb-6">
+          <div className="flex flex-1 items-start gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-6">
             {columns.map((column) => {
               const colTasks = filteredTasks
                 .filter((t) => t.column_id === column.id)
@@ -679,7 +700,7 @@ export function KanbanBoard({
 
             {/* Add New Column Card */}
             {!schemaMissing && (
-              <div className="w-[300px] shrink-0">
+              <div className="w-[85vw] max-w-[340px] sm:w-[300px] shrink-0 snap-center">
                 {addingColumn ? (
                   <motion.form
                     initial={{ opacity: 0, scale: 0.96 }}

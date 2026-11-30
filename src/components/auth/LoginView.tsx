@@ -100,7 +100,7 @@ export function LoginView({ initialError }: { initialError?: string }) {
       </section>
 
       {/* Right Auth Panel */}
-      <section className="flex flex-1 flex-col items-center justify-center p-6 sm:p-10">
+      <section className="flex flex-1 flex-col items-center justify-center p-4 pt-16 sm:p-10 lg:pt-10">
         <div className="mb-8 flex items-center gap-2.5 lg:hidden">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold shadow-md shadow-indigo-600/25">
             RF

@@ -67,7 +67,7 @@ export function KanbanColumn({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: "easeOut" }}
-      className="flex w-[320px] shrink-0 flex-col rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-zinc-100/70 dark:bg-zinc-900/50 max-h-[calc(100vh-230px)]"
+      className="flex w-[85vw] max-w-[340px] sm:w-[320px] shrink-0 snap-center flex-col rounded-2xl border border-zinc-200/80 dark:border-zinc-800/90 bg-zinc-100/70 dark:bg-zinc-900/50 max-h-[calc(100dvh-260px)] sm:max-h-[calc(100vh-230px)] min-h-[260px]"
     >
       {/* Column Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/80">

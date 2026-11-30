@@ -158,9 +158,9 @@ export function TaskModal({
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
             transition={{ type: "spring", duration: 0.28, bounce: 0.15 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800 px-5 sm:px-6 py-4">
               <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
                 {editingTask ? t.modal.editTitle : t.modal.newTitle}
               </h3>
@@ -173,7 +173,7 @@ export function TaskModal({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
               {/* Title */}
               <div>
                 <label
@@ -242,7 +242,7 @@ export function TaskModal({
                               }
                             }}
                             title={t.modal.deleteCustomCategoryTooltip}
-                            className="absolute -top-1.5 -right-1.5 hidden group-hover:flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow cursor-pointer"
+                            className="absolute -top-1.5 -right-1.5 flex sm:hidden sm:group-hover:flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow cursor-pointer"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -282,11 +282,11 @@ export function TaskModal({
                         />
 
                         {/* Color Picker */}
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             {t.modal.categoryColorLabel}
                           </span>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {CUSTOM_COLOR_OPTIONS.map((colorKey) => (
                               <button
                                 key={colorKey}

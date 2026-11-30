@@ -137,7 +137,7 @@ export function AuthForm({ initialError }: { initialError?: string }) {
       initial={{ opacity: 0, y: 14, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.28, ease: "easeOut" }}
-      className="w-full max-w-md rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-7 sm:p-8 shadow-xl shadow-zinc-900/5 dark:shadow-black/30 backdrop-blur"
+      className="w-full max-w-md rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-8 shadow-xl shadow-zinc-900/5 dark:shadow-black/30 backdrop-blur"
     >
       {/* Mode Switcher */}
       <div className="grid grid-cols-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 p-1 mb-6">
