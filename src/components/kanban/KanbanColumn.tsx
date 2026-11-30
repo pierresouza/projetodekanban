@@ -2,18 +2,10 @@
 
 import { memo, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { AnimatePresence, m } from "framer-motion";
 import { Plus, MoreHorizontal, Pencil, Trash2, Check } from "lucide-react";
-import {
-  resolveCategory,
-  type KanbanColumn as ColumnType,
-  type KanbanTask,
-  type ResolvedCategory,
-} from "@/types/kanban";
+import { resolveCategory, type KanbanColumn as ColumnType, type KanbanTask, type ResolvedCategory } from "@/types/kanban";
 import { useI18n } from "@/i18n/I18nContext";
 import { TaskCard } from "./TaskCard";
 
@@ -76,10 +68,7 @@ export const KanbanColumn = memo(function KanbanColumn({
       {/* Column Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/80">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <span
-            className="h-2.5 w-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: column.color }}
-          />
+          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: column.color }} />
           {renaming ? (
             <form
               onSubmit={(e) => {
@@ -96,17 +85,12 @@ export const KanbanColumn = memo(function KanbanColumn({
                 onBlur={handleSaveRename}
                 className="w-full rounded-md border border-indigo-500 bg-white dark:bg-zinc-900 px-2 py-0.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none"
               />
-              <button
-                type="submit"
-                className="rounded-md p-1 text-indigo-600 hover:bg-indigo-500/10"
-              >
+              <button type="submit" className="rounded-md p-1 text-indigo-600 hover:bg-indigo-500/10">
                 <Check className="h-3.5 w-3.5" />
               </button>
             </form>
           ) : (
-            <h3 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {column.title}
-            </h3>
+            <h3 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{column.title}</h3>
           )}
 
           <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-zinc-200/90 dark:bg-zinc-800 px-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
@@ -136,10 +120,7 @@ export const KanbanColumn = memo(function KanbanColumn({
           <AnimatePresence>
             {menuOpen && (
               <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setMenuOpen(false)}
-                />
+                <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
                 <m.div
                   initial={{ opacity: 0, y: -6, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -180,16 +161,8 @@ export const KanbanColumn = memo(function KanbanColumn({
       </div>
 
       {/* Droppable Task List */}
-      <div
-        ref={setNodeRef}
-        className={`flex-1 overflow-y-auto p-3 space-y-2.5 min-h-[140px] transition-colors rounded-b-xl ${
-          isOver ? "bg-indigo-500/5 ring-2 ring-inset ring-indigo-500/30" : ""
-        }`}
-      >
-        <SortableContext
-          items={tasks.map((t) => t.id)}
-          strategy={verticalListSortingStrategy}
-        >
+      <div ref={setNodeRef} className={`flex-1 overflow-y-auto p-3 space-y-2.5 min-h-[140px] transition-colors rounded-b-xl ${isOver ? "bg-indigo-500/5 ring-2 ring-inset ring-indigo-500/30" : ""}`}>
+        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.map((task) => (
             <TaskCard
               key={task.id}
@@ -206,9 +179,7 @@ export const KanbanColumn = memo(function KanbanColumn({
 
         {tasks.length === 0 && (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300/80 dark:border-zinc-800 py-8 px-4 text-center">
-            <p className="text-xs text-zinc-400 dark:text-zinc-500">
-              {column.is_done ? t.board.emptyDoneColumn : t.board.emptyColumn}
-            </p>
+            <p className="text-xs text-zinc-400 dark:text-zinc-500">{column.is_done ? t.board.emptyDoneColumn : t.board.emptyColumn}</p>
           </div>
         )}
       </div>
