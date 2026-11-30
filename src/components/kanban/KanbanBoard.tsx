@@ -47,6 +47,7 @@ import { TaskModal } from "./TaskModal";
 import { CategoryIcon } from "./CategoryIcon";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 
 interface KanbanBoardProps {
   user: {
@@ -420,6 +421,7 @@ export function KanbanBoard({
               <span className="hidden sm:inline">{t.board.newTask}</span>
             </motion.button>
 
+            <InstallPwaButton />
             <LanguageSwitcher />
             <ThemeToggle />
 
